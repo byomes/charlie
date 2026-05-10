@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Publisher Review — {{ sermon_date }}</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f5f5f5;
+      color: #1a1a1a;
+      line-height: 1.5;
+    }
+
+    header {
+      background: #1a1a1a;
+      color: #fff;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header h1 { font-size: 1.1rem; font-weight: 600; letter-spacing: 0.02em; }
+    header span { font-size: 0.85rem; color: #aaa; }
+
+    .tab-bar {
+      background: #fff;
+      border-bottom: 1px solid #ddd;
+      display: flex;
+      padding: 0 24px;
+      gap: 4px;
+    }
+    .tab-btn {
+      padding: 12px 18px;
+      border: none;
+      border-bottom: 3px solid transparent;
+      background: none;
+      cursor: pointer;
+      font-size: 0.9rem;
+      color: #555;
+      position: relative;
+    }
+    .tab-btn.active { border-bottom-color: #1a1a1a; color: #1a1a1a; font-weight: 600; }
+    .tab-btn .badge {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 6px;
+      border-radius: 10px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .badge.approved { background: #d4edda; color: #155724; }
+    .badge.rejected { background: #f8d7da; color: #721c24; }
+
+    .panels { padding: 24px; }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .panel-header h2 { font-size: 1rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+
+    .action-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    button {
+      padding: 8px 16px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .btn-save    { background: #e8e8e8; color: #333; }
+    .btn-approve { background: #28a745; color: #fff; }
+    .btn-reject  { background: #dc3545; color: #fff; }
+    .btn-approve:disabled, .btn-reject:disabled { opacity: 0.4; cursor: default; }
+    .btn-save:hover    { background: #d0d0d0; }
+    .btn-approve:not(:disabled):hover { background: #218838; }
+    .btn-reject:not(:disabled):hover  { background: #c82333; }
+
+    textarea {
+      width: 100%;
+      height: 520px;
+      padding: 16px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      font-family: "Menlo", "Consolas", monospace;
+      font-size: 0.85rem;
+      line-height: 1.6;
+      resize: vertical;
+      background: #fff;
+    }
+    textarea:focus { outline: 2px solid #1a1a1a; border-color: transparent; }
+
+    .status-bar {
+      margin-top: 8px;
+      font-size: 0.78rem;
+      color: #888;
+      min-height: 18px;
+    }
+    .status-bar.ok  { color: #28a745; }
+    .status-bar.err { color: #dc3545; }
+
+    .publish-bar {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: #fff;
+      border-top: 1px solid #ddd;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .publish-bar .progress { font-size: 0.85rem; color: #555; }
+
+    .btn-publish {
+      padding: 10px 28px;
+      background: #1a1a1a;
+      color: #fff;
+      font-size: 0.95rem;
+    }
+    .btn-publish:disabled { background: #ccc; color: #888; cursor: default; }
+    .btn-publish:not(:disabled):hover { background: #333; }
+
+    .publish-msg { font-size: 0.85rem; margin-left: 16px; }
+    .publish-msg.ok  { color: #28a745; }
+    .publish-msg.err { color: #dc3545; }
+
+    /* bottom padding so content isn't hidden behind fixed bar */
+    .panels { padding-bottom: 72px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Publisher Review</h1>
+  <span>{{ sermon_date }}</span>
+</header>
+
+<nav class="tab-bar" id="tabBar">
+  {% for ct in content_types %}
+  <button class="tab-btn {% if loop.first %}active{% endif %}"
+          data-tab="{{ ct }}"
+          id="tab-{{ ct }}">
+    {{ ct | replace('-', ' ') | title }}
+    {% if ct in approved %}<span class="badge approved">approved</span>{% endif %}
+    {% if ct in rejected %}<span class="badge rejected">rejected</span>{% endif %}
+  </button>
+  {% endfor %}
+</nav>
+
+<div class="panels">
+  {% for ct in content_types %}
+  <div class="panel {% if loop.first %}active{% endif %}" id="panel-{{ ct }}">
+    <div class="panel-header">
+      <h2>{{ ct | replace('-', ' ') | title }}</h2>
+      <div class="action-row">
+        <button class="btn-save" onclick="saveFile('{{ ct }}')">Save edits</button>
+        <button class="btn-approve" id="approve-{{ ct }}"
+                {% if ct in approved %}disabled{% endif %}
+                onclick="approveFile('{{ ct }}')">Approve</button>
+        <button class="btn-reject" id="reject-{{ ct }}"
+                {% if ct in rejected %}disabled{% endif %}
+                onclick="rejectFile('{{ ct }}')">Reject</button>
+      </div>
+    </div>
+
+    {% if files[ct] is not none %}
+    <textarea id="content-{{ ct }}">{{ files[ct] }}</textarea>
+    {% else %}
+    <textarea id="content-{{ ct }}" placeholder="File not found for {{ ct }}."></textarea>
+    {% endif %}
+
+    <div class="status-bar" id="status-{{ ct }}"></div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="publish-bar">
+  <span class="progress" id="progressLabel"></span>
+  <div style="display:flex; align-items:center;">
+    <span class="publish-msg" id="publishMsg"></span>
+    <button class="btn-publish" id="publishBtn"
+            {% if not all_approved %}disabled{% endif %}
+            onclick="publishAll()">Publish All</button>
+  </div>
+</div>
+
+<script>
+  const CONTENT_TYPES = {{ content_types | tojson }};
+  const approved = new Set({{ approved | tojson }});
+  const rejected = new Set({{ rejected | tojson }});
+
+  // ── Tabs ──────────────────────────────────────────────────────────────────
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+    });
+  });
+
+  // ── Progress label ────────────────────────────────────────────────────────
+  function updateProgress() {
+    const count = approved.size;
+    const total = CONTENT_TYPES.length;
+    document.getElementById("progressLabel").textContent =
+      count === total
+        ? "All files approved — ready to publish."
+        : `${count} of ${total} approved`;
+    document.getElementById("publishBtn").disabled = (count !== total);
+  }
+  updateProgress();
+
+  // ── Update tab badge ──────────────────────────────────────────────────────
+  function refreshBadge(ct) {
+    const tab = document.getElementById("tab-" + ct);
+    const existing = tab.querySelector(".badge");
+    if (existing) existing.remove();
+    if (approved.has(ct)) {
+      tab.insertAdjacentHTML("beforeend", `<span class="badge approved">approved</span>`);
+    } else if (rejected.has(ct)) {
+      tab.insertAdjacentHTML("beforeend", `<span class="badge rejected">rejected</span>`);
+    }
+  }
+
+  // ── Save ──────────────────────────────────────────────────────────────────
+  async function saveFile(ct) {
+    const content = document.getElementById("content-" + ct).value;
+    const status = document.getElementById("status-" + ct);
+    const form = new FormData();
+    form.append("content", content);
+    const res = await fetch("/save/" + ct, { method: "POST", body: form });
+    if (res.ok) {
+      status.textContent = "Saved.";
+      status.className = "status-bar ok";
+    } else {
+      status.textContent = "Save failed.";
+      status.className = "status-bar err";
+    }
+    setTimeout(() => { status.textContent = ""; status.className = "status-bar"; }, 3000);
+  }
+
+  // ── Approve ───────────────────────────────────────────────────────────────
+  async function approveFile(ct) {
+    const res = await fetch("/approve/" + ct, { method: "POST" });
+    if (!res.ok) return;
+    approved.add(ct);
+    rejected.delete(ct);
+    document.getElementById("approve-" + ct).disabled = true;
+    document.getElementById("reject-" + ct).disabled = false;
+    refreshBadge(ct);
+    updateProgress();
+  }
+
+  // ── Reject ────────────────────────────────────────────────────────────────
+  async function rejectFile(ct) {
+    const res = await fetch("/reject/" + ct, { method: "POST" });
+    if (!res.ok) return;
+    rejected.add(ct);
+    approved.delete(ct);
+    document.getElementById("reject-" + ct).disabled = true;
+    document.getElementById("approve-" + ct).disabled = false;
+    refreshBadge(ct);
+    updateProgress();
+  }
+
+  // ── Publish All ───────────────────────────────────────────────────────────
+  async function publishAll() {
+    const btn = document.getElementById("publishBtn");
+    const msg = document.getElementById("publishMsg");
+    btn.disabled = true;
+    btn.textContent = "Publishing...";
+    msg.textContent = "";
+    msg.className = "publish-msg";
+
+    const res = await fetch("/publish", { method: "POST" });
+    const data = await res.json();
+    if (res.ok) {
+      msg.textContent = data.message;
+      msg.className = "publish-msg ok";
+      btn.textContent = "Published";
+    } else {
+      msg.textContent = "Error: " + data.error;
+      msg.className = "publish-msg err";
+      btn.disabled = false;
+      btn.textContent = "Publish All";
+    }
+  }
+</script>
+</body>
+</html>

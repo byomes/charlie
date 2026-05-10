@@ -1,0 +1,3 @@
+This is a test of the Whisper transcription system.
+The Kingdom of God is not a matter of talk but of power.
+We are building a publishing pipeline that will automate the core content workflow for Dr. William Yams.
